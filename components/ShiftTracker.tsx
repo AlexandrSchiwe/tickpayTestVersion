@@ -4,61 +4,79 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
   Platform,
 } from "react-native";
+import { styles } from "../components/ShiftTrackerStyles"; // external styles
 
-// Hilfsfunktionen
-const formatMoney = (val) => {
-  return Number(val || 0)
+// Helpers
+const formatMoney = (val: number) =>
+  Number(val || 0)
     .toFixed(2)
     .replace(".", ",");
-};
 
-function formatElapsed(sec) {
+function formatElapsed(sec: number) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
   return `${pad(h)}:${pad(m)}:${pad(s)}`;
 }
-
-function pad(n) {
+function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
 export default function ShiftTracker() {
   const [wageText, setWageText] = useState("");
   const [wage, setWage] = useState(0);
+
   const [isRunning, setIsRunning] = useState(false);
+  const [startTime, setStartTime] = useState<number | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
-  // Berechnungen
+  // Wage calculation
   const perMinute = wage / 60;
   const earned = perMinute * (elapsedSeconds / 60);
 
-  // Eingabe verarbeiten
-  const saveWage = (text) => {
+  // Save wage from TextInput
+  const saveWage = (text: string) => {
     setWageText(text);
     const number = parseFloat(text.replace(",", "."));
     if (!isNaN(number)) setWage(number);
   };
 
-  // Timer
-  useEffect(() => {
-    let timer;
-    if (isRunning) {
-      timer = setInterval(() => setElapsedSeconds((prev) => prev + 1), 1000);
+  // Start, stop, reset handlers
+  const startShift = () => {
+    if (!isRunning) {
+      setStartTime(Date.now() - elapsedSeconds * 1000);
+      setIsRunning(true);
     }
-    return () => clearInterval(timer);
-  }, [isRunning]);
+  };
 
-  const startShift = () => setIsRunning(true);
-  const stopShift = () => setIsRunning(false);
-  const resetShift = () => setElapsedSeconds(0);
+  const stopShift = () => {
+    setIsRunning(false);
+  };
+
+  const resetShift = () => {
+    setIsRunning(false);
+    setStartTime(null);
+    setElapsedSeconds(0);
+  };
+
+  // Update elapsed time every second if running
+  useEffect(() => {
+    let interval: NodeJS.Timer;
+    if (isRunning && startTime) {
+      interval = setInterval(() => {
+        const now = Date.now();
+        const diff = Math.floor((now - startTime) / 1000);
+        setElapsedSeconds(diff);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isRunning, startTime]);
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Verdienst pro Minute — Schicht‑Tracker</Text>
+      <Text style={styles.title}>Verdienst pro Minute — Schicht-Tracker</Text>
 
       <View style={styles.row}>
         <Text style={styles.label}>Stundenlohn (€)</Text>
@@ -108,47 +126,12 @@ export default function ShiftTracker() {
       </View>
 
       <Text style={styles.note}>
-        Hinweis: Die Zeit wird korrekt berechnet, selbst wenn die App beendet
-        wurde (Resume aus gespeicherter Startzeit). Wenn die App komplett vom OS
-        beendet wurde, läuft kein Timer im Hintergrund — dazu ist ein nativer
-        Foreground‑Service nötig. Siehe Abschnitt "Hintergrundbetrieb" weiter
-        unten.
+        Hinweis: Die Zeit wird durch die gespeicherte Startzeit berechnet. Auch
+        wenn du die App schließt oder den Bildschirm sperrst, läuft die Zeit
+        korrekt weiter. Wenn das Betriebssystem die App komplett beendet, wird
+        der Timer gestoppt (für echten Hintergrundbetrieb wäre ein nativer
+        Foreground-Service nötig).
       </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff", padding: 20, paddingTop: 48 },
-  title: { fontSize: 20, fontWeight: "700", marginBottom: 18 },
-  row: { marginBottom: 12 },
-  label: { fontSize: 14, marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: "#ccc", padding: 10, borderRadius: 8 },
-  card: {
-    marginTop: 10,
-    padding: 14,
-    borderRadius: 8,
-    backgroundColor: "#f7f7f7",
-  },
-  small: { fontSize: 13, color: "#444" },
-  value: { fontSize: 18, fontWeight: "600", marginTop: 6 },
-  valueSmall: { fontSize: 16, fontWeight: "500", marginTop: 4 },
-  big: { fontSize: 28, fontWeight: "800", marginTop: 6 },
-  buttons: {
-    flexDirection: "row",
-    marginTop: 18,
-    justifyContent: "space-between",
-  },
-  button: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 8,
-    alignItems: "center",
-    marginHorizontal: 4,
-  },
-  start: { backgroundColor: "#0a8" },
-  stop: { backgroundColor: "#d33" },
-  reset: { backgroundColor: "#888" },
-  buttonText: { color: "#fff", fontWeight: "600" },
-  note: { marginTop: 16, fontSize: 12, color: "#666" },
-});
